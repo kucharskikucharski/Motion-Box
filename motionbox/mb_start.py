@@ -86,7 +86,11 @@ class StartMixin:
                     self.splash_cfg.update(det)
             bx, by = self.splash_cfg["bg"]
             self.splash_bg = tuple(self.splash_img.get_at((int(bx * size[0]), int(by * size[1]))))[:3]
-            self.fsplash = pygame.font.SysFont("inter,notosans,dejavusans,ubuntu,liberationsans,arial", max(11, int(16 * self.splash_sc)))
+            inter_file = next((os.path.join(root, f) for root, _, files in os.walk(os.path.join(RES_DIR, "fonts"))
+                               for f in sorted(files) if f.lower().startswith("inter-") and f.lower().endswith(".ttf")
+                               and "italic" not in f.lower()), None)
+            self.fsplash = (pygame.font.Font(inter_file, max(11, int(16 * self.splash_sc))) if inter_file else
+                            pygame.font.SysFont("inter,notosans,dejavusans,ubuntu,liberationsans,arial", max(11, int(16 * self.splash_sc))))
         except Exception:  # noqa
             self.splash_img = None
         self.screen = pygame.display.set_mode(size, pygame.NOFRAME)
@@ -143,14 +147,36 @@ class StartMixin:
 
     def enter_main(self):
         self.mode = "main"
+        self.fullscreen = False
         self.screen = pygame.display.set_mode((1280, 720), pygame.RESIZABLE)
-        self.W, self.H = 1280, 720
+        try:
+            from pygame._sdl2.video import Window
+            Window.from_display_module().maximize()
+        except Exception:  # noqa
+            pass
+        self.W, self.H = self.screen.get_size()
         self.view_fit, self.maxi, self.menu_open, self.edit = True, None, None, None
         self.ctx = None
         self.undo_stack, self.redo_stack, self.kf_sel = [], [], []
         self.compute_layout()
         self.saved_sig, self.last_autosave = self.doc_sig(), pygame.time.get_ticks()
         pygame.display.set_caption(f"Motion Box - {self.project_name}")
+
+    def toggle_fullscreen(self, mx=0, my=0):
+        self.fullscreen = not getattr(self, "fullscreen", False)
+        if self.fullscreen:
+            self.windowed_size = self.screen.get_size()
+            self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            self.screen = pygame.display.set_mode(getattr(self, "windowed_size", (1280, 720)), pygame.RESIZABLE)
+            try:
+                from pygame._sdl2.video import Window
+                Window.from_display_module().maximize()
+            except Exception:  # noqa
+                pass
+        self.W, self.H = self.screen.get_size()
+        self.view_fit = True
+        self.compute_layout()
 
     def draw_start(self):
         self.hits, self.hover_hint = [], None

@@ -25,6 +25,16 @@ def rounded_surface(surf, r):
 
 
 class PanelsMixin:
+    def popup_frame(self, rect, radius=12):
+        """Use one restrained panel colour, border and soft offset shadow for popups."""
+        rect = pygame.Rect(rect)
+        shadow = pygame.Surface((rect.w + 14, rect.h + 14), pygame.SRCALPHA)
+        pygame.draw.rect(shadow, (0, 0, 0, 24), (5, 6, rect.w + 8, rect.h + 8), border_radius=radius + 4)
+        pygame.draw.rect(shadow, (0, 0, 0, 34), (7, 8, rect.w + 4, rect.h + 4), border_radius=radius + 2)
+        self.screen.blit(shadow, (rect.x - 7, rect.y - 5))
+        self.rrect(rect, COLOR_PANEL, radius)
+        self.rrect(rect, mix(COLOR_PANEL, (116, 118, 126), 0.18), radius, 1)
+
     # ----------------------------------------------------------------- toolbox
     def slot_press(self, i):
         self.set_tool(self.slot_tool.get(i, SLOTS[i][0]))
@@ -43,9 +53,9 @@ class PanelsMixin:
                 if slot:
                     hidden.append(slot)
                 continue
-            x = 12
+            x = (self.r_tool.w - 30) // 2
             if slot is None:
-                pygame.draw.line(self.screen, COLOR_LINE, (x, y + 4), (x + 30, y + 4))
+                pygame.draw.line(self.screen, COLOR_LINE, (x + 3, y + 4), (x + 27, y + 4))
                 y += 10
                 continue
             tid = self.slot_tool.get(i, slot[0])
@@ -61,14 +71,14 @@ class PanelsMixin:
             else:
                 draw_tool_icon(self.screen, tid, rc, (235, 235, 235) if (active or hov) else (178, 178, 182))
             if len(slot) > 1:                       # small rounded triangle = hold for more tools
-                rpoly(self.screen, (170, 170, 170), [(rc.right - 3, rc.bottom - 9), (rc.right - 3, rc.bottom - 3), (rc.right - 9, rc.bottom - 3)], 1.2)
+                rpoly(self.screen, (170, 170, 170), [(rc.right - 3, rc.bottom - 7), (rc.right - 3, rc.bottom - 3), (rc.right - 7, rc.bottom - 3)], 1.1)
             if hov:
                 n, k, h = TOOL_INFO[tid]
                 self.hover_hint = f"{n}{' (' + k + ')' if k else ''}: {h}"
             self.hit(rc, lambda mx, my, i=i: self.slot_press(i))
             y += 34
         if hidden:
-            ar = pygame.Rect(12, limit, 30, 24)
+            ar = pygame.Rect((self.r_tool.w - 30) // 2, limit, 30, 24)
             self.flat_button(ar, lambda mx, my, h=hidden, a=ar: self.hidden_tools_menu(h, (a.right + 8, a.y)),
                              "More tools: there is not enough height for all of them")
             draw_icon(self.screen, "tri_d", ar, (200, 200, 205))
@@ -93,8 +103,7 @@ class PanelsMixin:
         slot, rc = SLOTS[self.flyout], self.slot_pos[self.flyout]
         self.hit((0, 0, self.W, self.H), lambda mx, my: setattr(self, "flyout", None))
         box = pygame.Rect(rc.right + 8, rc.y, 192, len(slot) * 32 + 8)
-        self.rrect(box, (30, 30, 34), 12)
-        self.rrect(box, (80, 80, 92), 12, 1)
+        self.popup_frame(box)
         self.hit(box, lambda mx, my: None)
         for j, tid in enumerate(slot):
             it = pygame.Rect(box.x + 4, box.y + 4 + j * 32, 184, 32)
@@ -125,6 +134,8 @@ class PanelsMixin:
             return (self.psel.caption_color if self.psel and self.psel.caption_color else (230, 230, 235)), 100.0
         if field == "art":
             return self.art_color, 100.0
+        if field == "comp_bg":
+            return tuple(self.comp_dlg["color"]), 100.0
         if field.startswith("lab:"):
             return tuple(self.label_list[int(field[4:])][1]), 100.0
         o = self.psel
@@ -140,6 +151,10 @@ class PanelsMixin:
             return
         if field == "art":
             self.art_color = rgb
+            return
+        if field == "comp_bg":
+            if self.comp_dlg:
+                self.comp_dlg["color"] = rgb
             return
         if field.startswith("lab:"):
             self.label_list[int(field[4:])][1] = rgb
@@ -241,11 +256,15 @@ class PanelsMixin:
         pygame.draw.circle(self.screen, cur, mk, q(7))
         pygame.draw.circle(self.screen, (255, 255, 255), mk, q(8), q(3))
         # eyedropper
-        ey = pygame.Rect(x, b.y + q(242), q(32), q(32))
+        ey = pygame.Rect(b.x + 8, b.y + q(292), 30, 30)
         self.flat_button(ey, lambda mx, my: (setattr(self, "eyedrop", True), setattr(self, "eyedrop_p", p)), "Eyedropper: click any pixel on screen",
                          self.eyedrop)
-        pygame.draw.line(self.screen, (220, 220, 220), (ey.centerx - q(6), ey.centery + q(6)), (ey.centerx + q(3), ey.centery - q(3)), q(3))
-        pygame.draw.circle(self.screen, (220, 220, 220), (ey.centerx + q(5), ey.centery - q(5)), q(4))
+        pipette = load_icon_state("eyedropper", 28, "default")[0]
+        if pipette:
+            self.screen.blit(pipette, pipette.get_rect(center=ey.center))
+        else:
+            pygame.draw.line(self.screen, (220, 220, 220), (ey.centerx - q(6), ey.centery + q(6)), (ey.centerx + q(3), ey.centery - q(3)), q(3))
+            pygame.draw.circle(self.screen, (220, 220, 220), (ey.centerx + q(5), ey.centery - q(5)), q(4))
         # hue bar
         hb = pygame.Rect(x + q(40), b.y + q(236), q(168), q(16))
         hue_surface = self._hue_bar if self._hue_bar.get_size() == hb.size else pygame.transform.smoothscale(self._hue_bar, hb.size)
@@ -285,14 +304,13 @@ class PanelsMixin:
         pygame.draw.circle(self.screen, (255, 255, 255), (ax, ab.centery), q(8), q(3))
         # hex + opacity
         row = b.y + q(296)
-        self.rrect((x, row, q(56), q(32)), COLOR_BTN, q(8))
-        self.txt("Hex", x + q(12), row + q(9), self.f11)
-        draw_icon(self.screen, "tri_d", pygame.Rect(x + q(36), row + q(8), q(16), q(16)), (170, 170, 170))
-        self.field((x + q(64), row, q(88), q(32)), rgb_to_hex(cur), lambda s: self.picker_set_rgb(hex_to_rgb(s) or cur, p),
-                   "pk_hex", hint="Hex colour, e.g. 1631A7")
-        self.field((x + q(160), row, q(32), q(32)), f"{p['a']:.0f}", lambda v: (p.__setitem__("a", clamp(v, 0, 100)), self.picker_apply(p)),
+        hex_x = b.x + 52
+        opacity_x = b.right - 68
+        self.field((hex_x, row, opacity_x - hex_x - 4, q(32)), "#" + rgb_to_hex(cur), lambda s: self.picker_set_rgb(hex_to_rgb(s) or cur, p),
+                   "pk_hex", hint="Hex colour, e.g. #1631A7")
+        self.field((opacity_x, row, 48, q(32)), f"{p['a']:.0f}", lambda v: (p.__setitem__("a", clamp(v, 0, 100)), self.picker_apply(p)),
                    "pk_a", numeric=True, center=True, hint="Opacity %")
-        self.txt("%", x + q(196), row + q(9), self.f11, COLOR_MUTED)
+        self.txt("%", b.right - 16, row + q(9), self.f11, COLOR_MUTED)
 
     def draw_swatches(self, x, y):
         """Adobe-style Fill / Stroke: two overlapping squares, swap arrow, reset to defaults."""
@@ -334,6 +352,8 @@ class PanelsMixin:
     def draw_left(self):
         r = self.r_left
         self.panel(r, "left")
+        self.tabs(r.x, r.y, [("Footage", 80)], self.left_tab,
+                  lambda name: setattr(self, "left_tab", name))
         x, y, w = r.x + 16, r.y + 40, r.w - 32
         self.draw_footage(r, x, y, w)
 
@@ -548,7 +568,9 @@ class PanelsMixin:
         for i, kind in enumerate(kinds):
             rc = self.flat_button((x + i * (bs + gap), y, bs, bs), lambda mx, my, k=kind: self.align(k),
                                   {"hcenter": f"Centre horizontally on {to}", "vcenter": f"Centre vertically on {to}"}.get(kind, f"Align to the {kind} edge of {to}"))
-            draw_arrange_icon(self.screen, kind, rc, (225, 225, 225))
+            if not draw_ui_icon(self.screen, "align_" + kind, rc.inflate(-4, -4), (225, 225, 225),
+                                "hover" if self.hovering(rc) else "default"):
+                draw_arrange_icon(self.screen, kind, rc, (225, 225, 225))
         y += bs + 8
         if not o.owner and o.kind not in ("bone",) and not o.kind.startswith("ctrl") and not o.limit:
             self.divider(x, y, w)                                # alpha matte (e.g. an eye shape that masks the pupil); on a peg / null it masks everything under it
@@ -662,7 +684,7 @@ class PanelsMixin:
             if self.hovering(rd):
                 self.hover_hint = "Render: include this layer in the final render"
             self.hit(rd, lambda mx, my, o=o: setattr(o, "render", not o.render))
-            pygame.draw.circle(self.screen, o.fill, (x + 98, y + 16), 5)
+            pygame.draw.circle(self.screen, self.display_label_color(o), (x + 98, y + 16), 5)
             rid = f"rename_{id(o)}"
             if self.edit and self.edit.get("id") == rid:
                 self.field((x + 108, y + 4, w - 112, 24), o.name, lambda s, o=o: self.rename_obj(o, s), rid)
@@ -804,23 +826,55 @@ class PanelsMixin:
         self.pop_clip(pc)
 
         bottom = r.bottom - 40
-        plus = pygame.Rect(x, bottom, 30, 28)
-        self.button(plus, "+", lambda mx, my: setattr(self, "ctx", {"pos": (mx, my), "items": [
+        plus = pygame.Rect(x, bottom, 28, 28)
+        self.flat_button(plus, lambda mx, my: setattr(self, "ctx", {"pos": (mx, my), "items": [
             ("Import…", self.show_explorer), ("New solid", self.new_solid),
             ("New text", lambda: self.msg("Text items are not supported yet")),
-            ("New project folder", self.create_project_folder)]}), radius=8, hint="Create or import footage")
-        for i, (mode, label) in enumerate((("list", "≡"), ("grid", "▦"))):
-            self.button((x + 36 + i * 34, bottom, 30, 28), label,
-                        lambda mx, my, m=mode: setattr(self, "foot_view", m), active=self.foot_view == mode,
-                        radius=8, hint=f"{mode.capitalize()} view")
-        delete = pygame.Rect(x + 108, bottom, 30, 28)
-        self.button(delete, "×", lambda mx, my: self.delete_footage(self.foot_sel) if self.foot_sel is not None else None,
-                    radius=8, hint="Delete selected footage")
+            ("New project folder", self.create_project_folder)]}), hint="Create or import footage")
+        self.draw_footage_glyph(plus, "add")
+        folder = pygame.Rect(x + 32, bottom, 28, 28)
+        self.flat_button(folder, lambda mx, my: self.create_project_folder(), "New project folder")
+        self.draw_footage_glyph(folder, "folder")
+        for i, mode in enumerate(("list", "grid")):
+            rc = pygame.Rect(x + 64 + i * 32, bottom, 28, 28)
+            self.flat_button(rc, lambda mx, my, m=mode: setattr(self, "foot_view", m),
+                             f"{mode.capitalize()} view", self.foot_view == mode)
+            self.draw_footage_glyph(rc, mode)
+        delete = pygame.Rect(x + 128, bottom, 28, 28)
+        self.flat_button(delete, lambda mx, my: self.delete_footage(self.foot_sel) if self.foot_sel is not None else None,
+                         "Delete selected footage")
+        self.draw_footage_glyph(delete, "trash")
         if self.foot_view == "grid":
             rows = (len(entries) + 1) // 2
             self.foot_scroll = int(clamp(self.foot_scroll, 0, max(0, rows - max(1, area.h // 84))))
         else:
             self.foot_scroll = int(clamp(self.foot_scroll, 0, max(0, len(entries) - max(1, area.h // 38))))
+
+    def draw_footage_glyph(self, rc, kind):
+        color = (205, 205, 210)
+        x, y = rc.center
+        if kind == "add":
+            pygame.draw.rect(self.screen, color, (x - 7, y - 7, 14, 14), 2, border_radius=3)
+            pygame.draw.line(self.screen, color, (x - 4, y), (x + 4, y), 2)
+            pygame.draw.line(self.screen, color, (x, y - 4), (x, y + 4), 2)
+        elif kind == "folder":
+            pygame.draw.lines(self.screen, color, True, [(x - 9, y - 5), (x - 2, y - 5), (x + 1, y - 1),
+                                                          (x + 9, y - 1), (x + 8, y + 7), (x - 9, y + 7)], 2)
+            pygame.draw.line(self.screen, color, (x - 3, y + 3), (x + 3, y + 3), 2)
+            pygame.draw.line(self.screen, color, (x, y), (x, y + 6), 2)
+        elif kind == "list":
+            for dy in (-5, 0, 5):
+                pygame.draw.circle(self.screen, color, (x - 7, y + dy), 1)
+                pygame.draw.line(self.screen, color, (x - 3, y + dy), (x + 8, y + dy), 2)
+        elif kind == "grid":
+            pygame.draw.rect(self.screen, color, (x - 7, y - 7, 14, 14), 2, border_radius=2)
+            pygame.draw.line(self.screen, color, (x, y - 6), (x, y + 6), 1)
+            pygame.draw.line(self.screen, color, (x - 6, y), (x + 6, y), 1)
+        else:
+            pygame.draw.rect(self.screen, color, (x - 5, y - 4, 10, 11), 2, border_radius=2)
+            pygame.draw.line(self.screen, color, (x - 7, y - 7), (x + 7, y - 7), 2)
+            pygame.draw.line(self.screen, color, (x - 2, y - 1), (x - 2, y + 4), 1)
+            pygame.draw.line(self.screen, color, (x + 2, y - 1), (x + 2, y + 4), 1)
 
     def footage_thumb(self, fo, rc):
         self.rrect(rc, (22, 22, 24), 6)
@@ -922,49 +976,104 @@ class PanelsMixin:
             self.msg("Folder not found")
 
     # --------------------------------------------------------------- transport
+    def scrub_readout(self, rect, mx, my):
+        def scrub(px, py):
+            frame = 1 + (px - rect.x) / max(1, rect.w) * max(0, self.total - 1)
+            self.goto(round(clamp(frame, 1, self.total)))
+        scrub(mx, my)
+        return scrub
+
+    def draw_time_op(self, rect, kind, hint):
+        self.rrect(rect, COLOR_HOVER if self.hovering(rect) else COLOR_BTN, 8)
+        self.rrect(rect, COLOR_LINE, 8, 1)
+        cx, cy = rect.center
+        col = (225, 225, 225)
+        icon_rect = pygame.Rect(cx - 11, cy - 10, 22, 20)
+        if not draw_ui_icon(self.screen, kind, icon_rect, col):
+            if kind == "stretch":
+                pygame.draw.polygon(self.screen, col, [(cx - 5, cy - 8), (cx + 5, cy - 8), (cx, cy)], 2)
+                pygame.draw.polygon(self.screen, col, [(cx - 5, cy + 8), (cx + 5, cy + 8), (cx, cy)], 2)
+            elif kind == "repeat":
+                pygame.draw.arc(self.screen, col, (cx - 7, cy - 7, 14, 14), 0.3, 2.9, 2)
+                pygame.draw.arc(self.screen, col, (cx - 7, cy - 7, 14, 14), 3.45, 6.05, 2)
+                pygame.draw.polygon(self.screen, col, [(cx - 8, cy - 1), (cx - 4, cy - 1), (cx - 6, cy + 3)])
+                pygame.draw.polygon(self.screen, col, [(cx + 8, cy + 1), (cx + 4, cy + 1), (cx + 6, cy - 3)])
+            else:
+                pygame.draw.line(self.screen, col, (cx - 7, cy - 3), (cx + 6, cy - 3), 2)
+                pygame.draw.polygon(self.screen, col, [(cx + 8, cy - 3), (cx + 3, cy - 7), (cx + 3, cy + 1)])
+                pygame.draw.line(self.screen, col, (cx + 7, cy + 4), (cx - 6, cy + 4), 2)
+                pygame.draw.polygon(self.screen, col, [(cx - 8, cy + 4), (cx - 3, cy), (cx - 3, cy + 8)])
+        if self.hovering(rect):
+            self.hover_hint = hint
+        self.hit(rect, lambda mx, my, k=kind: self.time_op(k))
+
+    def set_preview_quality(self, q):
+        self.preview_q = q
+        if self.project_dir:
+            self.save_project(quiet=True)
+
     def draw_transport(self):
         r = self.r_trans
-        self.rrect(r, (46, 46, 50), 12)
-        self.txt(f"F {self.frame} / {self.total}   {self.frame / self.fps:.2f}s", r.x + 16, r.centery - 7)
+        self.rrect(r, COLOR_PANEL, 12)
+        iy = r.y + 4
+        self.txt("F", r.x + 16, r.centery - 7, self.f11, COLOR_MUTED)
+        frame_box = pygame.Rect(r.x + 32, r.centery - 14, 92, 28)
+        self.rrect(frame_box, COLOR_FIELD, 8)
+        self.rrect(frame_box, COLOR_LINE, 8, 1)
+        self.txt(f"{self.frame}/{self.total}", frame_box.centerx, frame_box.centery, self.f11, center=True)
+        self.hit(frame_box, lambda mx, my: self.scrub_readout(frame_box, mx, my))
+        if self.hovering(frame_box):
+            self.hover_hint = "Drag across the field to scrub frames"
+        time_box = pygame.Rect(r.x + 130, r.centery - 14, 72, 28)
+        self.rrect(time_box, COLOR_FIELD, 8)
+        self.rrect(time_box, COLOR_LINE, 8, 1)
+        self.txt(f"{self.frame / self.fps:.2f}s", time_box.centerx, time_box.centery, self.f11, center=True)
+        self.hit(time_box, lambda mx, my: self.scrub_readout(time_box, mx, my))
+        if self.hovering(time_box):
+            self.hover_hint = "Drag across the field to scrub time"
+        for i, (kind, hint) in enumerate((("stretch", "Time Stretch"), ("repeat", "Repeat frames"), ("reverse", "Reverse frames"))):
+            self.draw_time_op(pygame.Rect(r.x + 212 + i * 34, r.centery - 14, 30, 28), kind, hint)
         qb = pygame.Rect(r.right - 204, r.centery - 14, 92, 28)                     # preview quality: lighter for a slow computer
-        self.rrect(qb, COLOR_HOVER if self.hovering(qb) else COLOR_BTN, 14)
-        self.txt({1: "Full", 4: "1/4", 6: "1/6"}.get(self.preview_q, "Full"), qb.x + 14, qb.centery - 7, self.f11)
+        self.rrect(qb, COLOR_HOVER if self.hovering(qb) else COLOR_BTN, 8)
+        self.rrect(qb, COLOR_LINE, 8, 1)
+        self.txt({1: "Full", 2: "1/2", 4: "1/4", 6: "1/6"}.get(self.preview_q, "Full"), qb.x + 14, qb.centery - 7, self.f11)
         self.caret(qb.right - 18, qb.centery, (205, 205, 205))
         self.hit(qb, lambda mx, my: setattr(self, "ctx", {"pos": (qb.x, qb.y - 8), "items": [
-            (n, (lambda q=q: setattr(self, "preview_q", q)), None, self.preview_q == q) for q, n in ((1, "Full"), (4, "1/4"), (6, "1/6"))]}))
+            (n, (lambda q=q: self.set_preview_quality(q)), None, self.preview_q == q) for q, n in ((1, "Full"), (2, "1/2"), (4, "1/4"), (6, "1/6"))], "w": 112, "row_h": 22}))
         if self.hovering(qb):
             self.hover_hint = "Preview quality: 1/2, 1/4 or 1/6 draw the scene smaller and enlarge it - the program runs lighter. Rendering is always full quality"
         zb = pygame.Rect(r.right - 104, r.centery - 14, 92, 28)                     # zoom: a drop-down with the scale and Fit
-        self.rrect(zb, COLOR_HOVER if self.hovering(zb) else COLOR_BTN, 14)
+        self.rrect(zb, COLOR_HOVER if self.hovering(zb) else COLOR_BTN, 8)
+        self.rrect(zb, COLOR_LINE, 8, 1)
         self.txt(f"{int(round(self.zoom * 100))}%", zb.x + 14, zb.centery - 7, self.f11)
         self.caret(zb.right - 18, zb.centery, (205, 205, 205))
-        self.hit(zb, lambda mx, my: setattr(self, "ctx", {"pos": (zb.x, zb.y - 8), "items": [("Fit (Ctrl+0): the whole artboard", lambda: setattr(self, "view_fit", True))] +
-                                                           [(f"{p}%", (lambda p=p: self.set_zoom(p / 100)), None, abs(self.zoom * 100 - p) < 1) for p in (25, 50, 75, 100, 150, 200, 400)]}))
+        self.hit(zb, lambda mx, my: setattr(self, "ctx", {"pos": (zb.x, zb.y - 8), "items": [("Fit", lambda: setattr(self, "view_fit", True))] +
+                                                           [(f"{p}%", (lambda p=p: self.set_zoom(p / 100)), None, abs(self.zoom * 100 - p) < 1) for p in (25, 50, 75, 100, 150, 200, 400)], "w": 112, "row_h": 22}))
         if self.hovering(zb):
-            self.hover_hint = "Zoom of the viewer. Fit shows the whole artboard (Ctrl+0)"
+            self.hover_hint = "Zoom of the item"
         items = [("first", lambda mx, my: self.goto(1), "Go to first frame", False),
                  ("prev", lambda mx, my: self.goto(self.frame - 1), "Previous frame (Left)", False),
-                 ("stop", self.stop, "Stop and return to the first frame", False),
                  ("pause" if self.playing else "play", self.toggle_play, "Play / pause (Space)", self.playing),
                  ("next", lambda mx, my: self.goto(self.frame + 1), "Next frame (Right)", False),
                  ("last", lambda mx, my: self.goto(self.total), "Go to last frame", False),
-                 ("loop", self.toggle_loop, "Loop playback", self.loop), None,
+                 ("loop", self.toggle_loop, "Loop playback", self.loop),
+                 ("sound_on" if getattr(self, "sound_on", True) else "sound_off", self.toggle_sound, "Toggle audio", getattr(self, "sound_on", True)), None,
                  ("chev_l", lambda mx, my: self.jump_key(-1), "Previous keyframe", False),
-                 ("key", self.key_here, "Set keyframe on the selected layer(s) at the playhead (K)", False),
+                 ("key", self.key_here, "Set keyframe on the selected layer(s) at the playhead (K)", self.has_key_at_playhead()),
                  ("chev_r", lambda mx, my: self.jump_key(1), "Next keyframe", False),
                  ("key_auto", self.toggle_auto_key, "Auto Key: every change of position, rotation, scale or opacity makes a keyframe", self.auto_key),
                  ("key_g", self.toggle_global_key, "Global keyframe: when on, K sets a keyframe on every layer", self.global_key),
                  ("key_x", self.delete_keys_here, "Delete keyframes at the playhead on the selected layers", False),
                  ("key_all", self.select_keys_frame, "Select all keyframes at the playhead", False)]
         total = sum(16 if it is None else 36 for it in items)
-        x = r.centerx - total // 2 + 40
+        x = r.centerx - total // 2
         for it in items:
             if it is None:
                 pygame.draw.line(self.screen, COLOR_LINE, (x + 8, r.y + 8), (x + 8, r.bottom - 8))
                 x += 16
                 continue
             icon, fn, hint, act = it
-            self.icon_button((x, r.y, 32, 32), icon, fn, act, hint)
+            self.icon_button((x + 2, iy + 2, 32, 32), icon, fn, act, hint)
             x += 36
 
     # -------------------------------------------------------------------- menus
@@ -1006,6 +1115,8 @@ class PanelsMixin:
                      ("Select All", lambda: setattr(self, "sel", list(self.objs)), "Ctrl+A", None), None,
                      ("Preferences...", lambda: setattr(self, "prefs_open", True), "", None),
                      ("Keyboard Shortcuts...", lambda: self.open_info("KEYBOARD SHORTCUTS", SHORTCUTS), "", None)],
+            "Composition": [("New Composition...", self.open_new_comp, "Ctrl+N", None),
+                            ("Edit Composition...", self.open_edit_comp, "Ctrl+K", None)],
             "Object": [("New Drawing / Peg / Null...", lambda: setattr(self, "layer_dlg", True), "", None),
                        ("New Peg", lambda: self.new_obj("peg", self.aw // 2, self.ah // 2), "", None),
                        ("Generate Body Drawing Layers", self.generate_body_layers, "", None),
@@ -1016,7 +1127,8 @@ class PanelsMixin:
                        ("Create Skeleton from Selection", self.skeleton_from_selection, "", None), None,
                        ("Group", self.group_selected, "Ctrl+G", None), ("Ungroup", self.ungroup_selected, "", None),
                        ("Fold Layers", self.fold_selected, "", None),
-                       ("Pre-compose...", soon("Pre-compose"), "", None), None,
+                       ("Pre-compose...", self.precompose_selected, "", None),
+                       ("Separate Composition", self.unprecompose_selected, "", None), None,
                        ("Link to Parent", self.toggle_link_mode, "", None),
                        ("Unlink", lambda: [self.unlink(o) for o in self.sel], "", None),
                        ("Lock / Unlock", lambda: [setattr(o, "locked", not o.locked) for o in self.sel], "", None),
@@ -1025,7 +1137,8 @@ class PanelsMixin:
             "Type": [("Add Text Layer", soon("Text Layer"), "", None), ("Character...", soon("Character"), "", None)],
             "Effects": [(n, soon(n), "", None) for n in ("Blur", "Glow", "Drop Shadow", "Grain", "Tint")] +
                        [None, ("Open Fx Workspace", lambda: setattr(self, "workspace", "Fx"), "", None)],
-            "View": [("Camera View", tog("camera"), "", V["camera"]), ("Safe Zone", tog("safe"), "", V["safe"]), ("Grid 3x3", tog("grid3"), "", V["grid3"]),
+            "View": [("Fullscreen (Tab)", self.toggle_fullscreen, "Tab", getattr(self, "fullscreen", False)),
+                     ("Camera View", tog("camera"), "", V["camera"]), ("Safe Zone", tog("safe"), "", V["safe"]), ("Grid 3x3", tog("grid3"), "", V["grid3"]),
                      ("Grayscale", tog("gray"), "", V["gray"]), ("3D View", soon("3D View"), "", None),
                      ("Onion Skin", tog("onion"), "", V["onion"]), ("Render Preview", tog("render"), "", V["render"]), None,
                      ("Set Work Area In", lambda: setattr(self, "work_in", self.frame), "I", None),
@@ -1034,14 +1147,28 @@ class PanelsMixin:
                      ("Fit to Window", lambda: setattr(self, "view_fit", True), "Home", None)],
             "Tools": [(TOOL_INFO[t][0], (lambda t=t: self.set_tool(t)), TOOL_INFO[t][1], self.tool == t) for s in SLOTS if s for t in s],
             "Panels": [("Toolbox", lambda: self.toggle_dock("toolbox"), "", "toolbox" not in self.hidden),
-                       ("Edit Panel", lambda: self.toggle_dock("left"), "", "left" not in self.hidden),
+                       ("Footage", lambda: self.toggle_dock("left"), "", "left" not in self.hidden),
                        ("Timeline", lambda: self.toggle_dock("timeline"), "", "timeline" not in self.hidden), None,
                        ("Properties", lambda: self.open_right("Properties"), "", "right" not in self.hidden and self.right_tab == "Properties"),
                        ("Library", lambda: self.open_right("Library"), "", "right" not in self.hidden and self.right_tab == "Library"), None,
                        ("Level Strip", lambda: setattr(self, "workspace", "Drawing"), "", None),
                        ("Schematic", lambda: setattr(self, "workspace", "Schematic"), "", None),
-                       ("Expressions", lambda: setattr(self, "workspace", "Expressions"), "", None)],
+                       ("Expressions", lambda: setattr(self, "workspace", "Expressions"), "", None), None,
+                       ("Workspace  ▸", self.open_workspace_menu, "", None)],
         }[name]
+
+    def open_workspace_menu(self):
+        self.ctx = {"pos": pygame.mouse.get_pos(), "items": [
+            ("Save Workspace", self.save_workspace),
+            ("Load Workspace  ▸", self.open_workspace_load_menu),
+            ("Set as Default Workspace", self.set_default_workspace)]}
+
+    def open_workspace_load_menu(self):
+        names = sorted(self.workspace_presets)
+        items = [(name, lambda name=name: self.load_workspace(name)) for name in names]
+        if not items:
+            items = [("No saved workspaces", lambda: self.msg("Save a workspace first"))]
+        self.ctx = {"pos": pygame.mouse.get_pos(), "items": items}
 
     def draw_menu_dropdown(self):
         name = self.menu_open
@@ -1056,8 +1183,7 @@ class PanelsMixin:
         h = sum(8 if it is None else 24 for it in items) + 8
         box = pygame.Rect(x, 32, 248, h)
         self.hit((0, 0, self.W, self.H), lambda mx, my: setattr(self, "menu_open", None))
-        self.rrect(box, (30, 30, 34), 12)
-        self.rrect(box, (80, 80, 92), 12, 1)
+        self.popup_frame(box)
         self.hit(box, lambda mx, my: None)
         y = box.y + 4
         for it in items:
@@ -1126,6 +1252,42 @@ class PanelsMixin:
             self.hit(sw, lambda mx, my, c=c: m.__setitem__("color", list(c)))
         self.button((box.x + 24, box.bottom - 24 - 32, 100, 32), "Delete", lambda mx, my: (self.markers.remove(m) if m in self.markers else None, setattr(self, "marker_dlg", None)), radius=16)
         self.button((box.right - 24 - 100, box.bottom - 24 - 32, 100, 32), "Done", lambda mx, my: setattr(self, "marker_dlg", None), color=COLOR_ACCENT_L, radius=16)
+
+    def draw_comp_dialog(self):
+        d = self.comp_dlg
+        if not d:
+            return
+        box = pygame.Rect(0, 0, 560, 360)
+        box.center = (self.W // 2, self.H // 2)
+        self.hit((0, 0, self.W, self.H), lambda mx, my: None, (1, 2, 3))
+        self.rrect(box, (32, 34, 40), 16)
+        self.rrect(box, (70, 70, 78), 16, 1)
+        self.hit(box, lambda mx, my: None, (1, 2, 3))
+        self.txt("New Composition" if d["new"] else "Edit Composition", box.x + 24, box.y + 18, self.f20)
+        self.txt("Composition Name", box.x + 24, box.y + 62, self.f11, COLOR_MUTED)
+        self.field((box.x + 160, box.y + 54, box.w - 184, 32), d["name"], lambda s: d.__setitem__("name", s), "comp_name")
+        self.txt("Preset", box.x + 24, box.y + 110, self.f11, COLOR_MUTED)
+        preset = FORMATS[d["preset"]][0]
+        self.button((box.x + 160, box.y + 98, 248, 32), preset, lambda mx, my: setattr(self, "ctx", {
+            "pos": (box.x + 160, box.y + 132), "w": 248,
+            "items": [(label, lambda i=i: self.comp_choose_format(i), None, d["preset"] == i) for i, (label, _, _) in enumerate(FORMATS)]}), radius=8)
+        self.txt("Width", box.x + 24, box.y + 158, self.f11, COLOR_MUTED)
+        self.field((box.x + 160, box.y + 146, 112, 32), d["w"], lambda v: self.comp_dimension("w", v), "comp_w", numeric=True, center=True)
+        self.txt("Height", box.x + 296, box.y + 158, self.f11, COLOR_MUTED)
+        self.field((box.x + 360, box.y + 146, 112, 32), d["h"], lambda v: self.comp_dimension("h", v), "comp_h", numeric=True, center=True)
+        self.checkbox(box.x + 160, box.y + 190, d["lock"], self.comp_toggle_lock, "Lock width and height proportions")
+        self.txt("Lock aspect ratio", box.x + 184, box.y + 191, self.f11)
+        self.txt("Background", box.x + 24, box.y + 240, self.f11, COLOR_MUTED)
+        sw = pygame.Rect(box.x + 160, box.y + 228, 36, 32)
+        self.rrect(sw, d["color"], 7)
+        self.rrect(sw, (200, 200, 200), 7, 1)
+        self.hit(sw, lambda mx, my: self.open_picker("comp_bg", (box.x + 184, box.y + 218)))
+        self.field((box.x + 208, box.y + 228, 120, 32), rgb_to_hex(d["color"]),
+                   lambda s: d.__setitem__("color", hex_to_rgb(s) or d["color"]), "comp_color")
+        by = box.bottom - 24 - 36
+        self.button((box.x + 24, by, 100, 36), "Cancel", lambda mx, my: setattr(self, "comp_dlg", None), radius=18)
+        self.button((box.right - 24 - 132, by, 132, 36), "Create" if d["new"] else "Save", self.save_comp_dialog,
+                    color=COLOR_ACCENT_L, radius=18, font=self.fb)
 
     def draw_suggestions(self):
         sg = self.expr_suggestions()

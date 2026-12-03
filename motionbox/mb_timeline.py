@@ -9,6 +9,15 @@ EXTRA = 24         # empty frames shown after the last frame
 
 
 class TimelineMixin:
+    def has_key_at_playhead(self):
+        return any(f == self.frame for o in self.sel for keys in o.keys.values() for f in keys)
+
+    def toggle_collapse_layers(self, *args):
+        parents = [o for o in self.objs if any(c.parent is o for c in self.objs)]
+        collapse = not bool(parents) or not all(o.collapsed for o in parents)
+        for obj in parents:
+            obj.collapsed = collapse
+
     def clear_timeline_search(self, mx=0, my=0):
         self.tl_query = ""
         self.edit = None
@@ -22,6 +31,12 @@ class TimelineMixin:
                  "image": "layer_image", "null": "layer_null", "peg": "layer_peg",
                  "ctrl": "layer_controller", "ctrl_rot": "layer_controller", "ctrl_posrot": "layer_controller",
                  "pill": "layer_joystick", "rsquare": "layer_joystick"}
+        if o.kind == "comp":
+            d.rect(self.screen, col, (cx - 7, cy - 6, 12, 12), 1, border_radius=2)
+            d.rect(self.screen, col, (cx - 3, cy - 2, 10, 10), 1, border_radius=2)
+            d.line(self.screen, col, (cx - 1, cy + 1), (cx + 4, cy + 1), 1)
+            d.line(self.screen, col, (cx - 1, cy + 4), (cx + 4, cy + 4), 1)
+            return
         if draw_ui_icon(self.screen, names.get(o.kind, "layer_layer"), rect, col):
             return
         if o.kind == "bone":
@@ -107,15 +122,15 @@ class TimelineMixin:
         if not c:
             return
         items = c["items"]
-        box = pygame.Rect(c["pos"][0], c["pos"][1], 208, len(items) * 24 + 8)
+        box = pygame.Rect(c["pos"][0], c["pos"][1], int(c.get("w", 208)), len(items) * int(c.get("row_h", 24)) + 8)
         box.x, box.y = min(box.x, self.W - box.w - 8), min(box.y, self.H - box.h - 8)
         self.hit((0, 0, self.W, self.H), lambda mx, my: setattr(self, "ctx", None), (1, 2, 3))
-        self.rrect(box, (30, 30, 34), 12)
-        self.rrect(box, (80, 80, 92), 12, 1)
+        self.popup_frame(box)
         self.hit(box, lambda mx, my: None, (1, 2, 3))
         for i, it in enumerate(items):
             label, fn = it[0], it[1]
-            rc = pygame.Rect(box.x + 4, box.y + 4 + i * 24, box.w - 8, 24)
+            row_h = int(c.get("row_h", 24))
+            rc = pygame.Rect(box.x + 4, box.y + 4 + i * row_h, box.w - 8, row_h)
             selected = len(it) > 3 and bool(it[3])
             if selected:
                 self.rrect(rc, COLOR_ACCENT, 8)
@@ -232,13 +247,19 @@ class TimelineMixin:
                 for x in group:
                     self.objs.remove(x)
                 self.objs[ti:ti] = group
+                ordered = [row[1] for row in self.tl_rows() if row[0] == "o"]
+                ordered.extend(x for x in self.objs if x not in ordered)
+                for number, layer in enumerate(ordered, 1):
+                    layer.layer_num = number
         self.drag_end = end
         return drag
 
     def label_menu(self, o, pos):
         tg = lambda: (self.sel if o in self.sel else [o])         # noqa  (applies to every selected layer)
-        items = [("Use type colour", lambda: [setattr(t, "label", None) for t in tg()], self.labels[self.label_key(o)])]
-        items += [(n, (lambda c=tuple(c): [setattr(t, "label", c) for t in tg()]), tuple(c)) for n, c in self.label_list]
+        current = self.label_color(o)
+        items = [("Select layers with this label", lambda: setattr(self, "sel", [t for t in self.objs if self.label_color(t) == current])),
+                 ("Use type colour", lambda: [setattr(t, "label", None) for t in tg()], self.labels[self.label_key(o)], current == self.labels[self.label_key(o)])]
+        items += [(n, (lambda c=tuple(c): [setattr(t, "label", c) for t in tg()]), tuple(c), tuple(c) == tuple(current)) for n, c in self.label_list]
         self.ctx = {"pos": pos, "items": items}
 
     def toggle_expr(self, o, p):
@@ -278,6 +299,7 @@ class TimelineMixin:
 
         def drag(mx2, my2):
             self.tl_lcw = int(clamp(l0 + mx2 - mx, 150, 560))
+            self.tl_lcw_manual = True
         return drag
 
     def fr_press(self, ri, mx, my, y0, frame_at):
@@ -563,11 +585,18 @@ class TimelineMixin:
     def draw_timeline(self):
         tl = self.r_tl
         LCW = self.tl_lcw                                               # the divider between the names and the frames can be dragged
-        ry = tl.y + 56                                                  # the frame numbers sit right above the layers
+        required = max(460, max([self.f12.size(o.name)[0] + 238 + 12 * min(self.obj_depth(o), 5) for o in self.objs] or [0]))
+        max_lcw = max(160, tl.w - 240)
+        min_lcw = min(required, max_lcw)
+        if not getattr(self, "tl_lcw_manual", False):
+            LCW = self.tl_lcw = int(clamp(max(min_lcw, required), min_lcw, max_lcw))
+        else:
+            LCW = self.tl_lcw = int(clamp(max(self.tl_lcw, required), min(150, max_lcw), max_lcw))
+        ry = tl.y + 64                                                  # ruler sits below the composition tabs
         self.rrect(tl, COLOR_TL, 8)
         cx0 = tl.x + 8 + LCW + 8
         area_w = max(48, tl.right - 24 - cx0)
-        y0 = tl.y + 88                                                  # a search row and an "all layers" row sit above the layer names
+        y0 = tl.y + 100                                                 # compact header leaves more room for layer rows
         reg = pygame.Rect(tl.x + 8, y0, tl.w - 24, max(8, tl.bottom - 8 - y0))
         rows = self.tl_rows()
         self.prop_rects, self.kf_rects = [], []
@@ -615,16 +644,17 @@ class TimelineMixin:
         for a, b in (((-4, -4), (4, 4)), ((-4, 4), (4, -4))):
             pygame.draw.line(self.screen, (170, 170, 170), (xr.centerx + a[0], xr.centery + a[1]), (xr.centerx + b[0], xr.centery + b[1]), 2)
         self.hit(xr, lambda mx, my: self.toggle_dock("timeline"))
-        plus = pygame.Rect(tl.x + 92, tl.y + 3, 32, 26)                # + = a real button: new drawing, peg or null
+        plus = pygame.Rect(tl.x + 104, tl.y + 3, 38, 26)
         self.rrect(plus, COLOR_ACCENT_L if self.hovering(plus) else COLOR_BTN, 13)
-        pygame.draw.line(self.screen, (235, 235, 235), (plus.centerx - 6, plus.centery), (plus.centerx + 6, plus.centery), 2)
-        pygame.draw.line(self.screen, (235, 235, 235), (plus.centerx, plus.centery - 6), (plus.centerx, plus.centery + 6), 2)
+        if not draw_ui_icon(self.screen, "create_new_drawing_null_controller", plus.inflate(-4, -4), (235, 235, 235)):
+            pygame.draw.line(self.screen, (235, 235, 235), (plus.centerx - 6, plus.centery), (plus.centerx + 6, plus.centery), 2)
+            pygame.draw.line(self.screen, (235, 235, 235), (plus.centerx, plus.centery - 6), (plus.centerx, plus.centery + 6), 2)
         self.hit(plus, lambda mx, my: setattr(self, "layer_dlg", True))
         if self.hovering(plus):
             self.hover_hint = "New drawing, peg or null"
         # ---- search: find layers by name, optionally only one kind of layer
-        sy = tl.y + 32
-        fr_ = pygame.Rect(tl.x + 16, sy + 1, 150, 24)
+        sy = tl.y + 4
+        fr_ = pygame.Rect(tl.x + 154, sy, max(112, min(208, LCW - 270)), 26)
         self.field(fr_, self.tl_query, lambda s: setattr(self, "tl_query", s.strip()), "tl_search",
                    hint="Type the first letters of a layer name - only the matching layers stay in the list")
         q_ = self.tl_query_eff()
@@ -643,53 +673,48 @@ class TimelineMixin:
             self.hit(xr_, self.clear_timeline_search)
             if self.hovering(xr_):
                 self.hover_hint = "Clear the search"
-        tb_ = pygame.Rect(tl.x + 170, sy + 1, 72, 24)
+        tb_ = pygame.Rect(tl.x + LCW - 100, sy, 92, 26)
         self.caret(tb_.right - 14, tb_.centery, (205, 205, 205))
         self.button(tb_, {"Controllers": "Ctrl", "Drawings": "Draw"}.get(self.tl_type, self.tl_type), lambda mx, my: setattr(self, "ctx", {"pos": (mx, my), "items": [
             (n, (lambda n=n: setattr(self, "tl_type", n)), None, self.tl_type == n) for n in ("All", "Drawings", "Pegs", "Nulls", "Bones", "Controllers")]}),
             radius=8, font=self.f11, hint="Show only one kind of layer (works together with the search)")
-        gy = tl.y + 60                                                  # eye and lock for ALL layers, right above the columns of the rows
-        any_vis = any(o.visible for o in self.objs)
-        all_locked = bool(self.objs) and all(o.locked for o in self.objs if o.visible) and any_vis
+        gy = tl.y + 40                                                  # layer controls and composition tabs share one header row
+        collapse = pygame.Rect(tl.x + LCW - 34, gy - 1, 26, 24)
+        self.rrect(collapse, COLOR_HOVER if self.hovering(collapse) else COLOR_BTN, 7)
+        draw_ui_icon(self.screen, "collapse_layers", collapse.inflate(-6, -6), (210, 210, 210))
+        pygame.draw.line(self.screen, (205, 205, 205), (collapse.x + 7, collapse.centery), (collapse.right - 7, collapse.centery), 2)
+        self.hit(collapse, self.toggle_collapse_layers)
+        if self.hovering(collapse):
+            self.hover_hint = "Collapse / expand all child layers"
+        filtered = [o for o in self.objs if self.tl_match(o)]
+        any_vis = any(o.visible for o in filtered)
+        all_locked = bool(filtered) and all(o.locked for o in filtered if o.visible) and any_vis
         gev, glk = pygame.Rect(tl.x + 36, gy + 2, 20, 20), pygame.Rect(tl.x + 60, gy + 2, 20, 20)
         self.eye_icon(gev.centerx, gev.centery, (235, 235, 235) if any_vis else (90, 90, 90))
         self.lock_icon(glk.centerx, glk.centery, (235, 235, 235) if all_locked else (90, 90, 90), all_locked)
-        self.txt("All layers", tl.x + 100, gy + 5, self.f11, COLOR_MUTED)
-        for i_, (kind_, hint_) in enumerate((("stretch", "Time Stretch: make the selected frames shorter or longer"), ("repeat", "Repeat: repeat the selected frames"),
-                                             ("reverse", "Reverse: play the selected frames backwards"))):
-            pb_ = pygame.Rect(cx0 + 4 + i_ * 42, sy + 1, 38, 24)                     # three pills above the frame numbers
-            self.rrect(pb_, COLOR_HOVER if self.hovering(pb_) else COLOR_BTN, 12)
-            cx_, cy_ = pb_.center
-            gc = (225, 225, 225)
-            if not draw_ui_icon(self.screen, kind_, pygame.Rect(pb_.x + 7, pb_.y + 2, 24, 20), gc):
-                if kind_ == "stretch":                                                # an hourglass
-                    pygame.draw.polygon(self.screen, gc, [(cx_ - 5, cy_ - 7), (cx_ + 5, cy_ - 7), (cx_, cy_)], 2)
-                    pygame.draw.polygon(self.screen, gc, [(cx_ - 5, cy_ + 7), (cx_ + 5, cy_ + 7), (cx_, cy_)], 2)
-                elif kind_ == "repeat":                                               # two arrows making a circle
-                    pygame.draw.arc(self.screen, gc, (cx_ - 7, cy_ - 7, 14, 14), 0.3, 2.9, 2)
-                    pygame.draw.arc(self.screen, gc, (cx_ - 7, cy_ - 7, 14, 14), 3.45, 6.05, 2)
-                    pygame.draw.polygon(self.screen, gc, [(cx_ - 8, cy_ - 1), (cx_ - 4, cy_ - 1), (cx_ - 6, cy_ + 3)])
-                    pygame.draw.polygon(self.screen, gc, [(cx_ + 8, cy_ + 1), (cx_ + 4, cy_ + 1), (cx_ + 6, cy_ - 3)])
-                else:                                                                   # two arrows going opposite ways
-                    pygame.draw.line(self.screen, gc, (cx_ - 7, cy_ - 3), (cx_ + 6, cy_ - 3), 2)
-                    pygame.draw.polygon(self.screen, gc, [(cx_ + 8, cy_ - 3), (cx_ + 3, cy_ - 7), (cx_ + 3, cy_ + 1)])
-                    pygame.draw.line(self.screen, gc, (cx_ + 7, cy_ + 4), (cx_ - 6, cy_ + 4), 2)
-                    pygame.draw.polygon(self.screen, gc, [(cx_ - 8, cy_ + 4), (cx_ - 3, cy_), (cx_ - 3, cy_ + 8)])
-            self.hit(pb_, lambda mx, my, k=kind_: self.time_op(k))
-            if self.hovering(pb_):
-                self.hover_hint = hint_
+        comps = list(getattr(self, "compositions", {"Main": self.objs}))
+        tx = cx0
+        for name in comps:
+            active = name == getattr(self, "active_comp", "Main")
+            tab = pygame.Rect(tx, gy - 4, max(64, self.f12.size(name)[0] + 28), 26)
+            pygame.draw.rect(self.screen, COLOR_PANEL if active else COLOR_HEAD, tab,
+                             border_top_left_radius=8, border_top_right_radius=8)
+            self.txt(name, tab.centerx, tab.centery, self.fb if active else self.f12,
+                     COLOR_TEXT if active else COLOR_MUTED, center=True)
+            self.hit(tab, lambda mx, my, n=name: self.set_active_comp(n))
+            tx = tab.right + 4
         dv_ = pygame.Rect(tl.x + 8 + LCW + 1, tl.y + 30, 8, max(8, tl.h - 36))      # the movable divider between the names and the frames
-        pygame.draw.line(self.screen, COLOR_ACCENT_L if self.hovering(dv_) else (50, 51, 58), (dv_.centerx, dv_.y), (dv_.centerx, dv_.bottom), 2)
+        pygame.draw.line(self.screen, COLOR_ACCENT_L if self.hovering(dv_) else (54, 54, 54), (dv_.centerx, dv_.y), (dv_.centerx, dv_.bottom), 2)
         self.hit(dv_, lambda mx, my: self.tl_divider(mx))
         if self.hovering(dv_):
             self.hover_hint = "Drag to make the names column wider or narrower"
         if self.hovering(gev):
-            self.hover_hint = "Show / hide ALL layers at once"
+            self.hover_hint = "Show / hide all layers matching the current filter"
         if self.hovering(glk):
-            self.hover_hint = "Lock / unlock all visible layers at once"
+            self.hover_hint = "Lock / unlock visible layers matching the current filter"
         self.hit(gev, lambda mx, my: self.toggle_all("visible"))
         self.hit(glk, lambda mx, my: self.toggle_all("locked"))
-        pygame.draw.line(self.screen, (40, 41, 46), (tl.x + 12, gy + 26), (tl.x + LCW, gy + 26))
+        pygame.draw.line(self.screen, (44, 44, 44), (tl.x + 12, gy + 26), (tl.x + LCW, gy + 26))
         pc = self.push_clip(cells)
         step = 1 if cw >= 28 else (5 if cw >= 9 else 10)
         for f in range(f0, f1 + 1):
@@ -740,15 +765,15 @@ class TimelineMixin:
             if kind == "f":                                  # folded group: one bar, click to unfold
                 members = [m for m in self.objs if m.fold_id == p]
                 lab = pygame.Rect(tl.x + 8, y, LCW, RH - 2)
-                self.rrect(lab, (50, 50, 62), 6)
+                self.rrect(lab, (50, 50, 50), 6)
                 draw_icon(self.screen, "tri_r", pygame.Rect(tl.x + 12, y + 2, 20, 20), (200, 200, 200))
                 pcl = self.push_clip(lab)
                 self.txt("Folded: " + ", ".join(m.name for m in members), tl.x + 40, y + 5, self.f12, COLOR_MUTED)
                 self.pop_clip(pcl)
                 pcc = self.push_clip(cells)
                 for f in range(f0, f1 + 1):
-                    pygame.draw.rect(self.screen, (40, 40, 44) if f > self.total else (46, 46, 50), (fx(f), y, max(1, cw - 1), RH - 2))
-                self.rrect((fx(1), y + 8, self.total * cw - 1, 8), (70, 70, 84), 4)
+                    pygame.draw.rect(self.screen, (42, 42, 42) if f > self.total else (48, 48, 48), (fx(f), y, max(1, cw - 1), RH - 2))
+                self.rrect((fx(1), y + 8, self.total * cw - 1, 8), (72, 72, 72), 4)
                 self.pop_clip(pcc)
                 if self.hovering(lab):
                     self.hover_hint = "Folded layers - click to unfold"
@@ -756,14 +781,14 @@ class TimelineMixin:
                 self.row_rects.append((lab, o))
                 continue
             sel, hov = o in self.sel or any(i in self.sel for i in o.items), o is self.hover
-            lc = self.label_color(o)
+            lc = self.display_label_color(o)
             lab = pygame.Rect(tl.x + 8, y, LCW, RH - 2)
             if kind == "o":
-                self.rrect(lab, COLOR_ACCENT if sel else ((36, 46, 90) if hov else (38, 39, 44)), 6)
+                self.rrect(lab, COLOR_ACCENT if sel else ((36, 46, 90) if hov else (40, 40, 40)), 6)
                 self.row_rects.append((lab, o))
                 self.hit(lab, lambda mx, my, o=o: self.layer_press(o, my, y0))
                 self.hit(lab, lambda mx, my, o=o: self.layer_menu(o, (mx, my)), (3,))
-                ch = pygame.Rect(tl.x + 12, y + 2, 20, 20)
+                ch = pygame.Rect(tl.x + 168, y + 2, 20, 20)
                 draw_icon(self.screen, "tri_d" if o.expanded else "tri_r", ch, (200, 200, 200))
                 if self.hovering(ch):
                     self.hover_hint = "Show the values that can be animated: position, rotation, scale, opacity (U = only animated ones)"
@@ -779,18 +804,18 @@ class TimelineMixin:
                     self.hover_hint = "Lock layer (locked layers cannot be picked on the artboard)"
                 self.hit(lk, lambda mx, my, o=o: self.toggle_flag(o, "locked"))
                 dot = pygame.Rect(tl.x + 84, y + 2, 20, 20)
-                pygame.draw.circle(self.screen, lc, dot.center, 6)
+                self.rrect((dot.centerx - 7, dot.centery - 6, 14, 12), lc, 3)
                 if self.hovering(dot):
                     self.hover_hint = "Layer label colour - click to change"
                 self.hit(dot, lambda mx, my, o=o: self.label_menu(o, (mx, my)))
                 pcl = self.push_clip((tl.x + 8, y, LCW, RH))
-                self.draw_layer_type_icon(o, pygame.Rect(tl.x + 108, y + 3, 16, 16))
-                self.txt(self.objs.index(o) + 1, tl.x + 128, y + 6, self.f11, COLOR_MUTED)      # layer number
+                self.txt(o.layer_num or "", tl.x + 136, y + RH // 2, self.f11, COLOR_MUTED, center=True)
+                self.draw_layer_type_icon(o, pygame.Rect(tl.x + 148, y + 3, 16, 16))
                 rid = f"rename_{id(o)}"
                 if self.edit and self.edit.get("id") == rid:
-                    self.field((tl.x + 148, y + 1, LCW - 144, RH - 4), o.name, lambda s, o=o: self.rename_obj(o, s), rid)
+                    self.field((tl.x + 192, y + 1, LCW - 188, RH - 4), o.name, lambda s, o=o: self.rename_obj(o, s), rid)
                 else:
-                    nx_ = tl.x + 152 + 12 * min(self.obj_depth(o), 5)
+                    nx_ = tl.x + 192 + 12 * min(self.obj_depth(o), 5)
                     kids_ = any(c.parent is o and not self.is_controller(c) for c in self.objs)
                     self.txt(self.fit_text(o.name, self.f12, max(24, tl.x + LCW - (46 if kids_ else 26) - nx_)), nx_, y + 5)          # too long: ends with ...  and never runs into the fold arrow
                 if o.name in used_mattes:                          # this layer is the alpha of another layer
@@ -805,7 +830,7 @@ class TimelineMixin:
                     self.hit(gr, lambda mx, my, o=o: setattr(o, "collapsed", not o.collapsed))
                 self.pop_clip(pcl)
             else:
-                self.rrect(lab, (32, 33, 38), 6)
+                self.rrect(lab, (34, 34, 34), 6)
                 lab = pygame.Rect(tl.x + 58, y, LCW - 72, RH - 2)
                 if self.sel_prop == (o, p):                                  # the value that K will key is highlighted
                     self.rrect(lab, COLOR_ACCENT, 6)
@@ -830,20 +855,17 @@ class TimelineMixin:
             pc = self.push_clip(cells)
             if cw >= 9:                                      # zoomed in far enough: the frame grid appears
                 for f in range(f0, f1 + 1):
-                    col = (40, 40, 44) if f > self.total else ((52, 52, 58) if f % 5 == 0 else (46, 46, 50))
+                    col = (42, 42, 42) if f > self.total else ((54, 54, 54) if f % 5 == 0 else (48, 48, 48))
                     pygame.draw.rect(self.screen, col, (fx(f), y, max(1, cw - 1), RH - 2))
             else:                                            # zoomed out: flat grey, the scene end is marked by a darker area
-                pygame.draw.rect(self.screen, (46, 46, 50), (cx0, y, max(0, fx(self.total + 1) - cx0), RH - 2))
-                pygame.draw.rect(self.screen, (40, 40, 44), (max(cx0, fx(self.total + 1)), y, area_w, RH - 2))
-            pygame.draw.line(self.screen, (28, 28, 32), (cx0, y + RH - 1), (cx0 + area_w, y + RH - 1))      # line between layers
+                pygame.draw.rect(self.screen, (48, 48, 48), (cx0, y, max(0, fx(self.total + 1) - cx0), RH - 2))
+                pygame.draw.rect(self.screen, (42, 42, 42), (max(cx0, fx(self.total + 1)), y, area_w, RH - 2))
+            pygame.draw.line(self.screen, (30, 30, 30), (cx0, y + RH - 1), (cx0 + area_w, y + RH - 1))      # line between layers
             kf = sorted(set(o.key_frames("x")) | set(o.key_frames("y"))) if (p == "x" and not o.sep_xy) else o.key_frames(p)
             if kind == "o":
                 lo, hi = o.t_in, o.t_out or self.total      # the bar is the layer's in / out - not its keyframes
                 bar = pygame.Rect(fx(lo), y + 4, (hi - lo + 1) * cw - 1, 16)
                 self.rrect(bar, lc if sel else shade(lc, 0.8), 6)
-                if bar.w > 14:                                       # lit top edge, darker bottom edge
-                    pygame.draw.line(self.screen, mix(lc, (255, 255, 255), 0.28), (bar.x + 6, bar.y + 1), (bar.right - 6, bar.y + 1), 2)
-                    pygame.draw.line(self.screen, shade(lc, 0.62), (bar.x + 6, bar.bottom - 2), (bar.right - 6, bar.bottom - 2), 2)
                 if o.kind == "vlayer":                               # empty frames are holes in the bar
                     mk_ = sorted(o.phases)
                     for i_, f_ in enumerate(mk_):
@@ -851,7 +873,7 @@ class TimelineMixin:
                             a_, b_ = max(f_, lo), min((mk_[i_ + 1] - 1) if i_ + 1 < len(mk_) else hi, hi)
                             if b_ >= a_:
                                 hole = pygame.Rect(int(fx(a_)), y + 3, max(2, int((b_ - a_ + 1) * cw) - 1), 18)
-                                pygame.draw.rect(self.screen, (46, 46, 50), hole)
+                                pygame.draw.rect(self.screen, (48, 48, 48), hole)
                                 pygame.draw.rect(self.screen, (30, 30, 34), hole, 1)
                 if o.collapsed:                                      # folded: a thin line under the bar shows the span of everything inside it
                     ds = self.descendants(o)
@@ -861,7 +883,7 @@ class TimelineMixin:
                         pygame.draw.line(self.screen, (255, 255, 255), (fx(hi2) + cw - 1, y + RH - 10), (fx(hi2) + cw - 1, y + RH - 3), 2)
                 for ph_f in (o.phases if cw >= 8 else []):  # a new drawing starts here: a black line and a black dot (hidden when zoomed far out)
                     px = fx(ph_f)
-                    pygame.draw.line(self.screen, (14, 14, 16), (px, y + 3), (px, y + RH - 5), 2)
+                    pygame.draw.line(self.screen, (18, 18, 18), (px, y + 3), (px, y + RH - 5), 2)
                     pygame.draw.circle(self.screen, (0, 0, 0), (int(px + cw / 2 + 1), y + 12), 3)
                 for a, b in zip(kf, kf[1:]):
                     xa, xb = fx(a) + cw / 2, fx(b) + cw / 2
@@ -879,7 +901,7 @@ class TimelineMixin:
                 ctr = (fx(k) + cw / 2, y + 12)
                 hk = self.hovering(pygame.Rect(int(ctr[0]) - 7, y + 5, 14, 14))
                 sz = 7 if (hk or selk) else 5                                  # keys grow a little on hover
-                rdiamond(self.screen, ctr, sz + 2, (14, 14, 18), True)         # dark outline separates them from the lines
+                rdiamond(self.screen, ctr, sz + 2, (18, 18, 18), True)         # dark outline separates them from the lines
                 rdiamond(self.screen, ctr, sz, COLOR_YELLOW if selk else ((255, 255, 255) if kind == "o" else (200, 200, 210)), True)
                 rowk.append((pygame.Rect(int(ctr[0]) - 7, y + 5, 14, 14).clip(cells), item))
                 self.kf_rects.append(rowk[-1])

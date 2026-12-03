@@ -1,0 +1,96 @@
+2026-11-19 22:24:04
+Traceback (most recent call last):
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3389, in safe
+    fn(*a)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 66, in draw_toolbox
+    n, k, h = TOOL_INFO[tid]
+              ~~~~~~~~~^^^^^
+KeyError: 'anchor'
+
+2026-11-23 22:25:03
+Traceback (most recent call last):
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3570, in run
+    self.handle_event(e)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3324, in handle_event
+    self.click(e.pos, e.button)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3046, in click
+    self.commit_edit()
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 2907, in commit_edit
+    ed["cb"](ed["text"])
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 291, in <lambda>
+    self.field((x + q(64), row, q(88), q(32)), rgb_to_hex(cur), lambda s: self.picker_set_rgb(hex_to_rgb(s) or cur, p),
+                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 188, in picker_set_rgb
+    self.picker_apply()
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 178, in picker_apply
+    self.color_set(p["field"], hsv_to_rgb(p["h"], p["s"], p["v"]), p["a"], p.get("apply", False))
+                   ~^^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable
+
+2026-11-24 00:22:06
+Traceback (most recent call last):
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3697, in run
+    self.handle_event(e)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3451, in handle_event
+    self.click(e.pos, e.button)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3173, in click
+    self.commit_edit()
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 2991, in commit_edit
+    ed["cb"](ed["text"])
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 295, in <lambda>
+    self.field((x + q(64), row, q(88), q(32)), rgb_to_hex(cur), lambda s: self.picker_set_rgb(hex_to_rgb(s) or cur, p),
+                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 188, in picker_set_rgb
+    self.picker_apply()
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 178, in picker_apply
+    self.color_set(p["field"], hsv_to_rgb(p["h"], p["s"], p["v"]), p["a"], p.get("apply", False))
+                   ~^^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable
+
+2026-11-24 11:08:09
+Traceback (most recent call last):
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3688, in safe
+    fn(*a)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 338, in draw_left
+    self.tabs(r.x, r.y, [("Footage", 80)], "Footage")
+TypeError: AppBase.tabs() missing 1 required positional argument: 'setter'
+
+2026-11-24 11:12:35
+Traceback (most recent call last):
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3688, in safe
+    fn(*a)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 338, in draw_left
+    self.tabs(r.x, r.y, [("Footage", 80)], "Footage")
+TypeError: AppBase.tabs() missing 1 required positional argument: 'setter'
+
+2026-11-24 11:23:47
+Traceback (most recent call last):
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3688, in safe
+    fn(*a)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 338, in draw_left
+    self.tabs(r.x, r.y, [("Footage", 80)], "Footage")
+TypeError: AppBase.tabs() missing 1 required positional argument: 'setter'
+
+2026-11-24 12:29:44
+Traceback (most recent call last):
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3721, in safe
+    fn(*a)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 340, in draw_left
+    self.tabs(r.x, r.y, [("Footage", 80)], "Footage")
+TypeError: AppBase.tabs() missing 1 required positional argument: 'setter'
+
+2026-11-25 13:30:23
+Traceback (most recent call last):
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 4026, in run
+    self.handle_event(e)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3779, in handle_event
+    self.click(e.pos, e.button)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_app.py", line 3496, in click
+    self.picker_set_rgb(tuple(self.screen.get_at(pos))[:3], self.eyedrop_p)
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 203, in picker_set_rgb
+    self.picker_apply()
+  File "/home/kamil/Documents/KK/PROGRAMOWANKO/MOTIONBOX/MotionBox_repo/motionbox/mb_panels.py", line 193, in picker_apply
+    self.color_set(p["field"], hsv_to_rgb(p["h"], p["s"], p["v"]), p["a"], p.get("apply", False))
+                   ~^^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable
+
