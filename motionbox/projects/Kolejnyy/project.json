@@ -1,0 +1,117 @@
+{
+ "name": "Kolejnyy",
+ "width": 1920,
+ "height": 1080,
+ "fps": 24,
+ "total": 72,
+ "art_color": [
+  86,
+  86,
+  86
+ ],
+ "footage": [],
+ "markers": [],
+ "ui": {
+  "preview_quality": 1,
+  "tool": "select"
+ },
+ "main_comp": "Main",
+ "objects": [
+  {
+   "name": "Vector Layer 1",
+   "kind": "vlayer",
+   "w": 1920.0,
+   "h": 1080.0,
+   "pts": [],
+   "fill": [
+    140,
+    70,
+    200
+   ],
+   "fill_on": true,
+   "fill_a": 100.0,
+   "stroke_on": false,
+   "stroke": [
+    15,
+    15,
+    15
+   ],
+   "stroke_a": 100.0,
+   "stroke_w": 2.0,
+   "base": {
+    "x": 960.0,
+    "y": 540.0,
+    "scale": 1.0,
+    "rotation": 0.0,
+    "opacity": 100.0
+   },
+   "expr": {},
+   "visible": true,
+   "locked": true,
+   "render": true,
+   "expanded": false,
+   "label": null,
+   "node": null,
+   "phases": [],
+   "limit": null,
+   "t_in": 1,
+   "t_out": null,
+   "closed": false,
+   "fold_id": null,
+   "src": null,
+   "anchor": [
+    0.0,
+    0.0
+   ],
+   "png": null,
+   "matte": null,
+   "matte_inv": false,
+   "caption": "",
+   "ik": null,
+   "caption_color": null,
+   "matte_show": false,
+   "collapsed": false,
+   "rot_limit": null,
+   "sides": 6,
+   "drivers": [],
+   "pin": false,
+   "watch": [],
+   "radius": 0,
+   "sep_xy": false,
+   "phase_src": null,
+   "ik_flip_keys": {},
+   "layer_num": 1,
+   "comp_ref": null,
+   "items": [],
+   "drawings": {
+    "0": []
+   },
+   "dorder": [
+    0
+   ],
+   "pmap": {},
+   "keys": {
+    "x": {},
+    "y": {},
+    "scale": {},
+    "rotation": {},
+    "opacity": {}
+   },
+   "ease": {},
+   "phase_pts": {},
+   "parent": null
+  }
+ ],
+ "compositions": {},
+ "composition_settings": {
+  "Main": {
+   "width": 1920,
+   "height": 1080,
+   "color": [
+    86,
+    86,
+    86
+   ]
+  }
+ }
+}

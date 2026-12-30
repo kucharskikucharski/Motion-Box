@@ -22,3 +22,27 @@ desktop.ini
 .vscode/
 *.swp
 *.swo
+
+# Local backups, editor swaps, builds and logs
+*.bak*
+*~
+crash.log
+build/
+dist/
+*.spec
+*.spec.txt
+prefs.json
+__pycache__/
+*.pyc
+
+# Local backups, editor swaps, builds and logs
+*.bak*
+*~
+crash.log
+build/
+dist/
+*.spec
+*.spec.txt
+prefs.json
+__pycache__/
+*.pyc

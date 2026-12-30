@@ -86,7 +86,11 @@ class StartMixin:
                     self.splash_cfg.update(det)
             bx, by = self.splash_cfg["bg"]
             self.splash_bg = tuple(self.splash_img.get_at((int(bx * size[0]), int(by * size[1]))))[:3]
-            self.fsplash = pygame.font.SysFont("inter,notosans,dejavusans,ubuntu,liberationsans,arial", max(11, int(16 * self.splash_sc)))
+            inter_file = next((os.path.join(root, f) for root, _, files in os.walk(os.path.join(RES_DIR, "fonts"))
+                               for f in sorted(files) if f.lower().startswith("inter-") and f.lower().endswith(".ttf")
+                               and "italic" not in f.lower()), None)
+            self.fsplash = (pygame.font.Font(inter_file, max(11, int(16 * self.splash_sc))) if inter_file else
+                            pygame.font.SysFont("inter,notosans,dejavusans,ubuntu,liberationsans,arial", max(11, int(16 * self.splash_sc))))
         except Exception:  # noqa
             self.splash_img = None
         self.screen = pygame.display.set_mode(size, pygame.NOFRAME)
@@ -143,14 +147,36 @@ class StartMixin:
 
     def enter_main(self):
         self.mode = "main"
+        self.fullscreen = False
         self.screen = pygame.display.set_mode((1280, 720), pygame.RESIZABLE)
-        self.W, self.H = 1280, 720
+        try:
+            from pygame._sdl2.video import Window
+            Window.from_display_module().maximize()
+        except Exception:  # noqa
+            pass
+        self.W, self.H = self.screen.get_size()
         self.view_fit, self.maxi, self.menu_open, self.edit = True, None, None, None
         self.ctx = None
         self.undo_stack, self.redo_stack, self.kf_sel = [], [], []
         self.compute_layout()
         self.saved_sig, self.last_autosave = self.doc_sig(), pygame.time.get_ticks()
         pygame.display.set_caption(f"Motion Box - {self.project_name}")
+
+    def toggle_fullscreen(self, mx=0, my=0):
+        self.fullscreen = not getattr(self, "fullscreen", False)
+        if self.fullscreen:
+            self.windowed_size = self.screen.get_size()
+            self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            self.screen = pygame.display.set_mode(getattr(self, "windowed_size", (1280, 720)), pygame.RESIZABLE)
+            try:
+                from pygame._sdl2.video import Window
+                Window.from_display_module().maximize()
+            except Exception:  # noqa
+                pass
+        self.W, self.H = self.screen.get_size()
+        self.view_fit = True
+        self.compute_layout()
 
     def draw_start(self):
         self.hits, self.hover_hint = [], None
@@ -239,7 +265,24 @@ class StartMixin:
             self.txt(name, card.x + 12, card.y + 112, self.fb)
             self.txt(f"{w} x {h}   {time.strftime('%d %b %Y', time.localtime(mt))}", card.x + 12, card.y + 134,
                      self.f11, COLOR_MUTED)
+            confirming = getattr(self, "_proj_confirm_del", None) == d
+            del_r = pygame.Rect(card.right - 46, card.y + 12, 38, 22)
+            dup_r = pygame.Rect(card.right - 90, card.y + 12, 38, 22)
+            self.rrect(dup_r, COLOR_HOVER if self.hovering(dup_r) else (32, 36, 44), 6)
+            self.txt("Dup", dup_r.centerx, dup_r.centery, self.f11, (235, 240, 248), center=True)
+            del_bg = (175, 55, 65) if confirming else (COLOR_HOVER if self.hovering(del_r) else (32, 36, 44))
+            self.rrect(del_r, del_bg, 6)
+            self.txt("Sure?" if confirming else "Del", del_r.centerx, del_r.centery, self.f11, (255, 255, 255), center=True)
             self.hit(card, lambda mx, my, i=i: self.start_card_click(i))
+            self.hit(dup_r, lambda mx, my, path=d: (self.duplicate_project_dir(path), setattr(self, "start_sel", 0)))
+            def _on_del(mx, my, path=d):
+                if getattr(self, "_proj_confirm_del", None) == path:
+                    self.delete_project_dir(path)
+                else:
+                    self._proj_confirm_del = path
+                    if hasattr(self, "msg"):
+                        self.msg("Click Sure? again to delete project")
+            self.hit(del_r, _on_del)
         self.pop_clip(prev)
         self.button((p.right - 16 - 120, p.bottom - 16 - 40, 120, 40), "Load", self.open_selected,
                     color=COLOR_ACCENT_L, radius=20, font=self.fb)
@@ -358,3 +401,75 @@ class StartMixin:
                 self.rrect(rc, COLOR_HOVER, 8)
             self.txt(n, rc.x + 12, rc.y + 9)
             self.hit(rc, (lambda mx, my, i=i: self.np_pick_format(i)) if kind == "fmt" else (lambda mx, my, i=i: self.np_pick_fps(FPS_LIST[i])))
+
+    def _proj_unique_dir(self, base_dir, base_name):
+        import os, re
+        clean = re.sub(r'[\\/:*?"<>|]+', "_", (base_name or "Project").strip()) or "Project"
+        cand = os.path.join(base_dir, f"{clean} copy")
+        if not os.path.exists(cand):
+            return cand
+        i = 2
+        while True:
+            cand = os.path.join(base_dir, f"{clean} copy {i}")
+            if not os.path.exists(cand):
+                return cand
+            i += 1
+
+    def duplicate_project_dir(self, proj_dir):
+        import json, os, shutil
+        if not proj_dir or not os.path.isdir(proj_dir):
+            return None
+        parent = os.path.dirname(os.path.abspath(proj_dir))
+        dst = self._proj_unique_dir(parent, os.path.basename(proj_dir))
+        shutil.copytree(proj_dir, dst)
+        meta_path = os.path.join(dst, "project.json")
+        if os.path.isfile(meta_path):
+            try:
+                with open(meta_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                data["name"] = os.path.basename(dst)
+                with open(meta_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2, ensure_ascii=False)
+            except Exception:
+                pass
+        if hasattr(self, "refresh_projects"):
+            self.refresh_projects()
+        if hasattr(self, "msg"):
+            self.msg(f"Duplicated project -> {os.path.basename(dst)}")
+        return dst
+
+    def delete_project_dir(self, proj_dir):
+        import os, shutil
+        if not proj_dir or not os.path.isdir(proj_dir):
+            return False
+        cur = getattr(self, "project_dir", None)
+        if cur and os.path.abspath(cur) == os.path.abspath(proj_dir):
+            if hasattr(self, "msg"):
+                self.msg("Cannot delete the currently open project")
+            return False
+        shutil.rmtree(proj_dir)
+        if getattr(self, "_proj_confirm_del", None) == proj_dir:
+            self._proj_confirm_del = None
+        if hasattr(self, "refresh_projects"):
+            self.refresh_projects()
+        if hasattr(self, "msg"):
+            self.msg(f"Deleted project: {os.path.basename(proj_dir)}")
+        return True
+
+    def refresh_projects(self):
+        if hasattr(self, "start_projects"):
+            try:
+                self.start_projects = self.list_projects()
+            except Exception:
+                pass
+        n = len(getattr(self, "start_projects", []) or [])
+        sel = getattr(self, "start_sel", None)
+        if sel is not None and sel >= n:
+            self.start_sel = (n - 1) if n > 0 else None
+        conf = getattr(self, "_proj_confirm_del", None)
+        if conf and all(t[1] != conf for t in (getattr(self, "start_projects", []) or [])):
+            self._proj_confirm_del = None
+        if hasattr(self, "proj_thumbs") and isinstance(self.proj_thumbs, dict):
+            self.proj_thumbs.clear()
+        if hasattr(self, "thumb_cache") and isinstance(self.thumb_cache, dict):
+            self.thumb_cache.clear()
